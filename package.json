@@ -1,0 +1,25 @@
+{
+  "name": "site-essense-imoveis",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "dados": "node scripts/gerar-dados.mjs"
+  },
+  "dependencies": {
+    "@fontsource/red-hat-display": "5.2.8",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "exceljs": "4.4.0",
+    "typescript": "5.9.2"
+  }
+}

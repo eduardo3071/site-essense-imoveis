@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+# backup do Kenlo: nunca versionar (tem dados pessoais)
+Backup-Essense*
+*.zip
+*.xlsx
