@@ -5,20 +5,8 @@ import { Suspense } from 'react';
 import AlternarFiltros from '@/components/AlternarFiltros';
 import CartaoImovel from '@/components/CartaoImovel';
 import Ordenar from '@/components/Ordenar';
-import {
-  CIDADES,
-  IMOVEIS,
-  TIPOS,
-  type Filtros,
-  type Pretensao,
-  bairrosDe,
-  buscar,
-  lerSegmentos,
-  slug,
-  tipoDoImovel,
-  tituloBusca,
-  urlBusca
-} from '@/lib/imoveis';
+import { catalogo } from '@/lib/dados';
+import { TIPOS, type Filtros, type Pretensao, slug, tipoDoImovel, urlBusca } from '@/lib/imoveis';
 
 const POR_PAGINA = 24;
 type Props = { params: Promise<{ filtros?: string[] }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -29,6 +17,7 @@ const numero = (v?: string) => {
 };
 
 async function lerFiltros({ params, searchParams }: Props): Promise<{ f: Filtros; canonica?: string }> {
+  const { CIDADES, IMOVEIS, lerSegmentos } = await catalogo();
   const seg = lerSegmentos((await params).filtros);
   if (!seg) notFound();
   const q = await searchParams;
@@ -60,6 +49,7 @@ async function lerFiltros({ params, searchParams }: Props): Promise<{ f: Filtros
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { f } = await lerFiltros(props);
+  const { tituloBusca } = await catalogo();
   const titulo = tituloBusca(f);
   return {
     title: titulo,
@@ -71,6 +61,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function Lista(props: Props) {
   const { f, canonica } = await lerFiltros(props);
   if (canonica) redirect(canonica);
+  const { CIDADES, IMOVEIS, bairrosDe, buscar, tituloBusca } = await catalogo();
 
   const achados = buscar(f);
   const paginas = Math.max(1, Math.ceil(achados.length / POR_PAGINA));

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "dados": "node scripts/gerar-dados.mjs"
+    "dados": "node scripts/gerar-dados.mjs",
+    "enviar": "node --env-file=.env.local scripts/enviar-supabase.mjs"
   },
   "dependencies": {
     "@fontsource/red-hat-display": "5.2.8",

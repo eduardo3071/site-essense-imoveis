@@ -1,5 +1,6 @@
 'use server';
 
+import { CHAVE_SUPABASE, URL_SUPABASE, usaSupabase } from '@/lib/dados';
 import { SITE } from '@/lib/site';
 
 export type RespostaContato = { ok: boolean; mensagem: string; whats?: string };
@@ -8,8 +9,8 @@ const limpar = (v: FormDataEntryValue | null, max = 1000) => String(v ?? '').rep
 
 /**
  * Formulários do site (imóvel, fale conosco, cadastre seu imóvel).
- * Se o CRM estiver configurado (CRM_LEADS_URL + LEADS_API_TOKEN na Vercel), o lead cai direto no funil.
- * Sem CRM, ou se ele não responder, o visitante é levado ao WhatsApp com a mensagem pronta: nenhum contato se perde.
+ * Cada contato é gravado na tabela "leads" do Supabase e, se o CRM estiver configurado, cai direto no funil.
+ * O visitante sempre recebe também o link do WhatsApp com a mensagem pronta: nenhum contato se perde.
  */
 export async function enviarContato(_: RespostaContato | null, form: FormData): Promise<RespostaContato> {
   if (limpar(form.get('site'))) return { ok: true, mensagem: 'Recebemos sua mensagem.' }; // campo escondido: robô
@@ -41,29 +42,58 @@ export async function enviarContato(_: RespostaContato | null, form: FormData): 
     `Olá! Sou ${nome}.${codigo ? ` Tenho interesse no imóvel ${codigo}.` : ''}${assunto === 'anunciar' ? ' Quero anunciar meu imóvel com a Essense.' : ''}\n${texto}`
   )}`;
 
+  const origem = assunto === 'anunciar' ? 'Site - Cadastre seu imóvel' : codigo ? 'Site - Imóvel' : 'Site - Fale conosco';
+  const lead = {
+    nome,
+    telefone: telefone || undefined,
+    email: email || undefined,
+    mensagem: texto || undefined,
+    codigo_imovel: codigo || undefined,
+    interesse: assunto === 'anunciar' ? 'venda_imovel' : interesse || undefined,
+    origem
+  };
+
+  const noCrm = await enviarAoCrm(lead);
+  const salvo = await salvarNoSupabase({ ...lead, assunto, enviado_crm: noCrm });
+  if (noCrm || salvo) return { ok: true, mensagem: 'Recebemos seu contato! Um corretor da Essense vai falar com você em breve.', whats };
+  if (!process.env.CRM_LEADS_URL && !usaSupabase) return { ok: true, mensagem: 'Para concluir, envie a mensagem pronta no WhatsApp da Essense.', whats };
+  return { ok: true, mensagem: 'Não conseguimos registrar agora. Envie a mensagem pronta no WhatsApp e a gente responde por lá.', whats };
+}
+
+type Lead = { nome: string; telefone?: string; email?: string; mensagem?: string; codigo_imovel?: string; interesse?: string; origem: string };
+
+/** CRM (opcional): CRM_LEADS_URL + LEADS_API_TOKEN na Vercel colocam o lead direto no funil. */
+async function enviarAoCrm(lead: Lead) {
   const url = process.env.CRM_LEADS_URL;
   const token = process.env.LEADS_API_TOKEN;
-  if (!url || !token) return { ok: true, mensagem: 'Para concluir, envie a mensagem pronta no WhatsApp da Essense.', whats };
-
+  if (!url || !token) return false;
   try {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        nome,
-        telefone: telefone || undefined,
-        email: email || undefined,
-        mensagem: texto || undefined,
-        codigo_imovel: codigo || undefined,
-        interesse: assunto === 'anunciar' ? 'venda_imovel' : interesse || undefined,
-        origem: assunto === 'anunciar' ? 'Site - Cadastre seu imóvel' : codigo ? 'Site - Imóvel' : 'Site - Fale conosco'
-      }),
+      body: JSON.stringify(lead),
       signal: AbortSignal.timeout(10000),
       cache: 'no-store'
     });
-    if (!r.ok) throw new Error(String(r.status));
-    return { ok: true, mensagem: 'Recebemos seu contato! Um corretor da Essense vai falar com você em breve.', whats };
+    return r.ok;
   } catch {
-    return { ok: true, mensagem: 'Não conseguimos registrar agora. Envie a mensagem pronta no WhatsApp e a gente responde por lá.', whats };
+    return false;
+  }
+}
+
+/** Supabase do site: tabela "leads" (o visitante só consegue inserir; ninguém lê pela API). */
+async function salvarNoSupabase(lead: Lead & { assunto: string; enviado_crm: boolean }) {
+  if (!usaSupabase) return false;
+  try {
+    const r = await fetch(`${URL_SUPABASE}/rest/v1/leads`, {
+      method: 'POST',
+      headers: { apikey: CHAVE_SUPABASE, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(lead),
+      signal: AbortSignal.timeout(10000),
+      cache: 'no-store'
+    });
+    return r.ok;
+  } catch {
+    return false;
   }
 }

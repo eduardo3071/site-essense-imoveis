@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import TopoPagina from '@/components/TopoPagina';
-import { CIDADES, IMOVEIS } from '@/lib/imoveis';
+import { catalogo } from '@/lib/dados';
 
 export const metadata: Metadata = { title: 'Quem somos', description: 'Conheça a Essense Negócios Imobiliários, imobiliária com sede própria em Suzano/SP.' };
 
-export default function QuemSomos() {
+export default async function QuemSomos() {
+  const { CIDADES, IMOVEIS } = await catalogo();
   return (
     <>
       <TopoPagina titulo="Quem somos" texto="Essense Negócios Imobiliários: atendimento diferenciado para comprar, vender, alugar e financiar." />

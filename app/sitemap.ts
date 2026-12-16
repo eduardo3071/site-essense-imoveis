@@ -1,8 +1,10 @@
 import type { MetadataRoute } from 'next';
-import { CIDADES, IMOVEIS, urlImovel } from '@/lib/imoveis';
+import { catalogo } from '@/lib/dados';
+import { urlImovel } from '@/lib/imoveis';
 import { SITE } from '@/lib/site';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { CIDADES, IMOVEIS } = await catalogo();
   const fixas = ['', '/imoveis', '/imoveis/a-venda', '/imoveis/para-alugar', '/quem-somos', '/nossa-equipe', '/financiamento-e-bancos', '/cadastre-seu-imovel', '/fale-conosco'];
   return [
     ...fixas.map((p) => ({ url: `${SITE.url}${p}` })),

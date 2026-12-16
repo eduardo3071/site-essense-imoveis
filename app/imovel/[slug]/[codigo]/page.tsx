@@ -4,10 +4,9 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import CartaoImovel from '@/components/CartaoImovel';
 import FormContato from '@/components/FormContato';
 import Galeria from '@/components/Galeria';
+import { catalogo, imovelCompleto } from '@/lib/dados';
 import {
-  IMOVEIS,
   area,
-  buscarPorCodigo,
   paraAlugar,
   paraVenda,
   reais,
@@ -21,12 +20,19 @@ import { SITE, linkWhats } from '@/lib/site';
 type Props = { params: Promise<{ slug: string; codigo: string }> };
 
 export const dynamicParams = true;
-export function generateStaticParams() {
-  return IMOVEIS.map((i) => ({ slug: i.slug, codigo: i.codigo }));
+export async function generateStaticParams() {
+  return (await catalogo()).IMOVEIS.map((i) => ({ slug: i.slug, codigo: i.codigo }));
+}
+
+/** Acha pelo código (aceita o formato antigo do Kenlo, "SO0541-HAC0") e carrega o anúncio completo. */
+async function achar(codigo: string) {
+  const c = await catalogo();
+  const resumo = c.buscarPorCodigo(codigo);
+  return { c, i: resumo ? ((await imovelCompleto(resumo.codigo)) ?? resumo) : undefined };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const i = buscarPorCodigo((await params).codigo);
+  const { i } = await achar((await params).codigo);
   if (!i) return { title: 'Imóvel não encontrado' };
   return {
     title: `${i.tipo} ${paraVenda(i) ? 'à venda' : 'para alugar'} em ${i.bairro}, ${i.cidade} · ${i.codigo}`,
@@ -38,8 +44,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Ficha({ params }: Props) {
   const p = await params;
-  const i = buscarPorCodigo(p.codigo);
+  const { c, i } = await achar(p.codigo);
   if (!i) notFound();
+  const IMOVEIS = c.IMOVEIS;
   if (p.slug !== i.slug || p.codigo !== i.codigo) permanentRedirect(urlImovel(i));
 
   const venda = paraVenda(i);

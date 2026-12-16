@@ -2,9 +2,11 @@ import Link from 'next/link';
 import BuscaHero from '@/components/BuscaHero';
 import CartaoImovel from '@/components/CartaoImovel';
 import Explorar from '@/components/Explorar';
-import { CIDADES, IMOVEIS, TIPOS, bairrosDe, condominios, destaques, maisBuscados, tipoDoImovel } from '@/lib/imoveis';
+import { catalogo } from '@/lib/dados';
+import { TIPOS, tipoDoImovel } from '@/lib/imoveis';
 
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ destaque?: string }> }) {
+  const { CIDADES, IMOVEIS, bairrosDe, condominios, destaques, maisBuscados } = await catalogo();
   const aluguel = (await searchParams).destaque === 'aluguel';
   const lista = destaques(aluguel ? 'alugar' : 'comprar');
   const tipos = TIPOS.filter((t) => IMOVEIS.some((i) => tipoDoImovel(i)?.slug === t.slug));

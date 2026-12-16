@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import TopoPagina from '@/components/TopoPagina';
-import { EQUIPE } from '@/lib/imoveis';
+import { catalogo } from '@/lib/dados';
 import { SITE, linkWhats } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Nossa equipe e corretores', description: 'Corretores e equipe da Essense Imóveis em Suzano/SP.' };
 
 const cargo = (c: string) => (c === 'Diretor' ? 'Diretoria' : c === 'Supervisor' ? 'Supervisão' : 'Corretor(a) de imóveis');
 
-export default function Equipe() {
+export default async function Equipe() {
+  const { EQUIPE } = await catalogo();
   return (
     <>
       <TopoPagina titulo="Nossa equipe" texto="Corretores dedicados e experientes para entender o que você procura." />
