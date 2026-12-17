@@ -53,11 +53,7 @@ export default async function Ficha({ params }: Props) {
   const aluga = paraAlugar(i);
   const areaPrincipal = i.areaUtil || i.areaTotal;
   const tipo = tipoDoImovel(i);
-  const parecidos = IMOVEIS.filter(
-    (x) => x.codigo !== i.codigo && x.cidade === i.cidade && tipoDoImovel(x)?.slug === tipo?.slug && (venda ? paraVenda(x) : paraAlugar(x)) && x.fotos.length
-  )
-    .sort((a, b) => Math.abs((a.valorVenda || a.valorLocacao) - (i.valorVenda || i.valorLocacao)) - Math.abs((b.valorVenda || b.valorLocacao) - (i.valorVenda || i.valorLocacao)))
-    .slice(0, 4);
+  const parecidos = c.indice.similares(i, 4);
   const numeros = [
     i.areaUtil > 0 && { rotulo: 'Área construída', valor: area(i.areaUtil) },
     i.areaTotal > 0 && i.areaTotal !== i.areaUtil && { rotulo: 'Área total', valor: area(i.areaTotal) },

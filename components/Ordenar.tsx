@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 
-export default function Ordenar({ valor }: { valor: string }) {
+export default function Ordenar({ valor, comBusca }: { valor: string; comBusca?: boolean }) {
   const router = useRouter();
   const caminho = usePathname();
   const params = useSearchParams();
@@ -19,7 +19,7 @@ export default function Ordenar({ valor }: { valor: string }) {
           router.push(`${caminho}${p.size ? `?${p}` : ''}`);
         }}
       >
-        <option value="recentes">Mais recentes</option>
+        <option value="recentes">{comBusca ? 'Mais parecidos com a busca' : 'Mais recentes'}</option>
         <option value="menor-preco">Menor preço</option>
         <option value="maior-preco">Maior preço</option>
         <option value="maior-area">Maior área</option>

@@ -6,7 +6,7 @@ import { catalogo } from '@/lib/dados';
 import { TIPOS, tipoDoImovel } from '@/lib/imoveis';
 
 export default async function Inicio({ searchParams }: { searchParams: Promise<{ destaque?: string }> }) {
-  const { CIDADES, IMOVEIS, bairrosDe, condominios, destaques, maisBuscados } = await catalogo();
+  const { CIDADES, IMOVEIS, bairrosDe, condominios, destaques, maisBuscados, indice } = await catalogo();
   const aluguel = (await searchParams).destaque === 'aluguel';
   const lista = destaques(aluguel ? 'alugar' : 'comprar');
   const tipos = TIPOS.filter((t) => IMOVEIS.some((i) => tipoDoImovel(i)?.slug === t.slug));
@@ -26,7 +26,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
         <img className="hero-fundo" src="/hero.jpg" alt="" fetchPriority="high" />
         <div className="container">
           <h1>Os melhores imóveis da cidade estão aqui.</h1>
-          <BuscaHero tipos={tipos.map(({ slug, nome }) => ({ slug, nome }))} />
+          <BuscaHero tipos={tipos.map(({ slug, nome }) => ({ slug, nome }))} sugestoes={indice.sugestoes()} />
           <p className="busca-codigo">
             <Link href="/imoveis#codigo">Busca por código</Link>
           </p>

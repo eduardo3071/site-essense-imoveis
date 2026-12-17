@@ -52,6 +52,13 @@ export function slug(s: string) {
 
 export const urlImovel = (i: Imovel) => `/imovel/${i.slug}/${i.codigo}`;
 
+/** "AP0788", "ap 788" e "AP-788" viram "ap788". */
+export function codigoSimples(c: string) {
+  const s = slug(c).replace(/-/g, '');
+  const m = s.match(/^([a-z]+)0*(\d+)/);
+  return m ? `${m[1]}${m[2]}` : s;
+}
+
 export function paraVenda(i: Imovel) {
   return i.finalidade !== 'locacao' && i.valorVenda > 0;
 }
@@ -209,7 +216,7 @@ export function criarCatalogo(IMOVEIS: Imovel[], EQUIPE: Pessoa[]) {
     const t = f.tipo ? TIPOS.find((x) => x.slug === f.tipo) : undefined;
     const q = f.q ? normal(f.q) : '';
     const lista = IMOVEIS.filter((i) => {
-      if (f.codigo) return i.codigo.toUpperCase().includes(f.codigo.toUpperCase().trim());
+      if (f.codigo) return i.codigo.toUpperCase().includes(f.codigo.toUpperCase().trim()) || codigoSimples(i.codigo) === codigoSimples(f.codigo);
       if (f.pretensao === 'comprar' && !paraVenda(i)) return false;
       if (f.pretensao === 'alugar' && !paraAlugar(i)) return false;
       if (t && !t.inclui.includes(i.tipo)) return false;

@@ -3,14 +3,17 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import AlternarFiltros from '@/components/AlternarFiltros';
+import CampoBusca from '@/components/CampoBusca';
 import CartaoImovel from '@/components/CartaoImovel';
 import Ordenar from '@/components/Ordenar';
 import { catalogo } from '@/lib/dados';
-import { TIPOS, type Filtros, type Pretensao, slug, tipoDoImovel, urlBusca } from '@/lib/imoveis';
+import { rotulosIntencao, type ResultadoBusca } from '@/lib/busca';
+import { TIPOS, type Filtros, type Imovel, type Pretensao, codigoSimples, preco, slug, tipoDoImovel, urlBusca, urlImovel } from '@/lib/imoveis';
 
 const POR_PAGINA = 24;
 type Props = { params: Promise<{ filtros?: string[] }>; searchParams: Promise<Record<string, string | undefined>> };
 
+const pagina1 = (f: Filtros) => !f.pagina || f.pagina === 1;
 const numero = (v?: string) => {
   const n = Number(String(v ?? '').replace(/\D/g, ''));
   return n > 0 ? n : undefined;
@@ -50,7 +53,7 @@ async function lerFiltros({ params, searchParams }: Props): Promise<{ f: Filtros
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { f } = await lerFiltros(props);
   const { tituloBusca } = await catalogo();
-  const titulo = tituloBusca(f);
+  const titulo = f.q ? `Busca: ${f.q}` : tituloBusca(f);
   return {
     title: titulo,
     description: `${titulo}: veja fotos, valores e detalhes. Essense Imóveis, imobiliária em Suzano/SP.`,
@@ -61,9 +64,31 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function Lista(props: Props) {
   const { f, canonica } = await lerFiltros(props);
   if (canonica) redirect(canonica);
-  const { CIDADES, IMOVEIS, bairrosDe, buscar, tituloBusca } = await catalogo();
+  const { CIDADES, IMOVEIS, bairrosDe, buscar, tituloBusca, indice, destaques } = await catalogo();
 
-  const achados = buscar(f);
+  // Texto livre: a busca inteligente interpreta; os outros filtros escolhidos nos campos continuam valendo.
+  let inteligente: ResultadoBusca | null = null;
+  let achados: Imovel[];
+  if (f.q) {
+    // Código digitado no lugar do texto ("AP0788"): vai direto para o anúncio.
+    const porCodigo = IMOVEIS.find((i) => codigoSimples(i.codigo) === codigoSimples(f.q!));
+    if (porCodigo && /^[a-z]{2,3}\s?-?\s?\d{2,5}$/i.test(f.q.trim())) redirect(urlImovel(porCodigo));
+    const base = buscar({ ...f, q: undefined, pretensao: undefined, ordem: undefined, pagina: undefined });
+    inteligente = indice.buscar(f.q, base, f.pretensao);
+    const pret = inteligente.intencao.pretensao;
+    // "aluguel" no texto com "Comprar" selecionado: vale o texto (e a URL acompanha).
+    if (pret && pret !== f.pretensao) redirect(urlBusca({ ...f, pretensao: pret, pagina: undefined }));
+    achados = inteligente.exatos;
+    const o = f.ordem ?? 'recentes';
+    if (o === 'menor-preco') achados = [...achados].sort((a, b) => preco(a, f.pretensao) - preco(b, f.pretensao));
+    if (o === 'maior-preco') achados = [...achados].sort((a, b) => preco(b, f.pretensao) - preco(a, f.pretensao));
+    if (o === 'maior-area') achados = [...achados].sort((a, b) => (b.areaUtil || b.areaTotal) - (a.areaUtil || a.areaTotal));
+  } else achados = buscar(f);
+  // Nada entendido ("xyzqw"): nenhuma palavra existe nos anúncios
+  const semSentido = Boolean(inteligente && !inteligente.entendeu && inteligente.intencao.termos.length && inteligente.ignoradas.length === inteligente.intencao.termos.length);
+  if (semSentido) achados = [];
+  const parecidos = inteligente && pagina1(f) ? inteligente.parecidos : [];
+  const sugeridos = (semSentido || (inteligente && !achados.length && !parecidos.length)) ? destaques(f.pretensao ?? 'comprar', 8) : [];
   const paginas = Math.max(1, Math.ceil(achados.length / POR_PAGINA));
   const pagina = Math.min(f.pagina ?? 1, paginas);
   const lista = achados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
@@ -71,6 +96,7 @@ export default async function Lista(props: Props) {
   const bairros = cidade ? bairrosDe(cidade.nome) : [];
   const tipos = TIPOS.filter((t) => IMOVEIS.some((i) => tipoDoImovel(i)?.slug === t.slug));
   const titulo = tituloBusca(f);
+  const entendido = inteligente ? rotulosIntencao(inteligente.intencao).filter((r) => !(r.startsWith('Para ') && f.pretensao)) : [];
 
   const migalhas = [
     { nome: 'Início', url: '/' },
@@ -139,8 +165,8 @@ export default async function Lista(props: Props) {
                 </label>
               )}
               <label className="campo">
-                Condomínio, bairro ou palavra
-                <input name="q" defaultValue={f.q ?? ''} placeholder="Ex.: Vila Urupês" />
+                Escreva o que você procura
+                <CampoBusca sugestoes={indice.sugestoes()} inicial={f.q ?? ''} placeholder="Ex.: casa com piscina no Urupês" key={f.q ?? ''} />
               </label>
               <div className="campo-duplo">
                 <label className="campo">
@@ -207,15 +233,54 @@ export default async function Lista(props: Props) {
         <section aria-labelledby="titulo-lista">
           <div className="lista-topo">
             <div>
-              <h1 id="titulo-lista">{f.codigo ? `Código "${f.codigo}"` : titulo}</h1>
+              <h1 id="titulo-lista">{f.codigo ? `Código "${f.codigo}"` : f.q ? `Resultados para “${f.q}”` : titulo}</h1>
               <span className="muted">
                 {achados.length} {achados.length === 1 ? 'imóvel encontrado' : 'imóveis encontrados'}
+                {f.q && (f.pretensao || f.tipo || f.cidade) ? ` · ${titulo.toLowerCase()}` : ''}
               </span>
             </div>
             <Suspense>
-              <Ordenar valor={f.ordem ?? 'recentes'} />
+              <Ordenar valor={f.ordem ?? 'recentes'} comBusca={Boolean(f.q)} />
             </Suspense>
           </div>
+
+          {inteligente && (
+            <div className="entendemos" aria-live="polite">
+              {inteligente.intencao.anunciar && (
+                <p className="aviso-anunciar">
+                  Quer vender ou alugar o seu imóvel? <Link href="/cadastre-seu-imovel">Anuncie com a Essense →</Link>
+                </p>
+              )}
+              {inteligente.intencao.correcoes.length > 0 && (
+                <p className="pequeno">
+                  Procuramos por{' '}
+                  {inteligente.intencao.correcoes.map((c, n) => (
+                    <span key={c.digitado}>
+                      {n > 0 && ', '}
+                      <b>{c.entendido}</b> <span className="muted">(você escreveu “{c.digitado}”)</span>
+                    </span>
+                  ))}
+                  .
+                </p>
+              )}
+              {entendido.length > 0 && !semSentido && (
+                <>
+                  <span className="pequeno muted">Entendemos:</span>
+                  <ul className="chips">
+                    {entendido.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {inteligente.ignoradas.length > 0 && !semSentido && (
+                <p className="pequeno muted">
+                  Nenhum anúncio fala em {inteligente.ignoradas.map((p) => `“${p}”`).join(', ')}; essa parte ficou de fora.
+                </p>
+              )}
+            </div>
+          )}
+
           {lista.length ? (
             <div className="grade">
               {lista.map((i, n) => (
@@ -224,12 +289,50 @@ export default async function Lista(props: Props) {
             </div>
           ) : (
             <div className="vazio">
-              <h2>Nenhum imóvel com esses filtros</h2>
-              <p className="muted">Tente tirar algum filtro ou fale com a gente: muitos imóveis chegam antes de entrar no site.</p>
+              <h2>{semSentido ? `Não encontramos nada para “${f.q}”` : inteligente ? 'Nenhum imóvel com tudo o que você pediu' : 'Nenhum imóvel com esses filtros'}</h2>
+              <p className="muted">
+                {semSentido
+                  ? 'Tente escrever de outro jeito, por exemplo: “casa com 3 quartos no Urupês até 600 mil”.'
+                  : parecidos.length
+                    ? 'Separamos abaixo os mais parecidos. Muitos imóveis também chegam antes de entrar no site.'
+                    : 'Tente tirar algum filtro ou fale com a gente: muitos imóveis chegam antes de entrar no site.'}
+              </p>
               <Link className="btn" href="/fale-conosco">
                 Pedir ajuda para encontrar
               </Link>
             </div>
+          )}
+
+          {parecidos.length > 0 && (
+            <section className="parecidos" aria-labelledby="titulo-parecidos">
+              <h2 id="titulo-parecidos">{achados.length ? 'Também podem te interessar' : 'Os mais parecidos com o que você procura'}</h2>
+              <p className="muted pequeno">Diferem em algum ponto do que você pediu. O motivo aparece em cada um.</p>
+              <div className="grade">
+                {parecidos.map((p) => (
+                  <div key={p.i.codigo} className="parecido">
+                    <CartaoImovel i={p.i} pretensao={f.pretensao} />
+                    {p.motivos.length > 0 && (
+                      <ul className="motivos">
+                        {p.motivos.map((m) => (
+                          <li key={m}>{m}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {sugeridos.length > 0 && (
+            <section className="parecidos" aria-labelledby="titulo-sugeridos">
+              <h2 id="titulo-sugeridos">Imóveis em destaque</h2>
+              <div className="grade">
+                {sugeridos.map((i) => (
+                  <CartaoImovel key={i.codigo} i={i} pretensao={f.pretensao} />
+                ))}
+              </div>
+            </section>
           )}
           {paginas > 1 && (
             <nav className="paginas" aria-label="Páginas">

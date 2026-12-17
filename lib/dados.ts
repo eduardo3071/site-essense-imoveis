@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { criarIndice } from './busca';
 import { criarCatalogo, type Foto, type Imovel, type Pessoa } from './imoveis';
 
 /**
@@ -90,17 +91,29 @@ async function locais() {
   };
 }
 
-/** Todos os imóveis publicados (versão leve: só a foto de capa, sem descrição) e a equipe. */
+// O índice da busca inteligente leva ~0,1 s para montar: fica guardado enquanto os imóveis não mudarem.
+let indiceGuardado: { chave: string; indice: ReturnType<typeof criarIndice> } | null = null;
+function indiceDe(imoveis: Imovel[]) {
+  const chave = imoveis.map((i) => `${i.codigo}:${i.atualizadoEm}:${i.descricao.length}`).join('|');
+  if (indiceGuardado?.chave !== chave) indiceGuardado = { chave, indice: criarIndice(imoveis) };
+  return indiceGuardado.indice;
+}
+
+/** Todos os imóveis publicados (só a foto de capa; com a descrição, usada pela busca) e a equipe. */
 export const catalogo = cache(async () => {
   if (!usaSupabase) {
     const { imoveis, equipe } = await locais();
-    return criarCatalogo(imoveis, equipe);
+    return { ...criarCatalogo(imoveis, equipe), indice: indiceDe(imoveis) };
   }
-  const [linhas, equipe] = await Promise.all([
+  const [linhas, textos, equipe] = await Promise.all([
     tudo<Linha>('imoveis_resumo', 'select=*&order=atualizado_em.desc.nullslast,codigo'),
+    // A descrição vem à parte (a lista leve não traz) só para a busca procurar nela.
+    tudo<{ codigo: string; descricao: string | null }>('imoveis', 'select=codigo,descricao&publicado=is.true&order=codigo'),
     tudo<Pessoa>('equipe', 'select=nome,creci,cargo,foto&order=ordem,nome')
   ]);
-  return criarCatalogo(linhas.map(deLinha), equipe);
+  const descricao = new Map(textos.map((t) => [t.codigo, t.descricao ?? '']));
+  const imoveis = linhas.map((l) => ({ ...deLinha(l), descricao: descricao.get(l.codigo) ?? '' }));
+  return { ...criarCatalogo(imoveis, equipe), indice: indiceDe(imoveis) };
 });
 
 /** Imóvel completo (todas as fotos e a descrição), para a página do anúncio. */

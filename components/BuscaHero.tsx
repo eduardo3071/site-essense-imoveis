@@ -2,11 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import CampoBusca from './CampoBusca';
+import type { Sugestao } from '@/lib/busca';
 
 type Opcao = { slug: string; nome: string };
 
-/** Busca da página inicial: monta a mesma URL do site antigo (/imoveis/a-venda/apartamento?q=...). */
-export default function BuscaHero({ tipos }: { tipos: Opcao[] }) {
+/** Busca da página inicial: monta a mesma URL do site antigo (/imoveis/a-venda/apartamento?q=...). O texto livre é interpretado na lista. */
+export default function BuscaHero({ tipos, sugestoes }: { tipos: Opcao[]; sugestoes: Sugestao[] }) {
   const router = useRouter();
   const [pretensao, setPretensao] = useState('a-venda');
   const [tipo, setTipo] = useState('');
@@ -41,7 +43,7 @@ export default function BuscaHero({ tipos }: { tipos: Opcao[] }) {
       </label>
       <label className="busca-onde">
         Onde?
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Condomínio, bairro ou cidade" aria-label="Condomínio, bairro ou cidade" />
+        <CampoBusca sugestoes={sugestoes} valor={q} aoMudar={setQ} placeholder="Bairro, condomínio, cidade ou o que você procura" />
       </label>
       <button className="btn" type="submit">
         Encontrar imóvel

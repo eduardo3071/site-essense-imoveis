@@ -43,6 +43,24 @@ O `npm run enviar` atualiza os imóveis e marca como não publicados os que saí
 Sem as variáveis do Supabase, o site usa os arquivos `data/*.json` (útil para rodar no computador).
 As fotos continuam no endereço do Google usado pelo Kenlo (`lh3.googleusercontent.com`).
 
+## Busca inteligente
+
+O campo **Onde?** (início) e **Escreva o que você procura** (lista) aceitam texto livre, do jeito que o cliente fala:
+"casa com piscina no urupes até 600 mil", "apto 2 quartos centro", "aluguel até 2 mil", "sobrado em condomínio fechado".
+
+- **Entende** tipo, bairro, cidade, condomínio, quartos, suítes, vagas, área, preço (até, a partir de, entre, por volta de),
+  comprar/alugar, financiamento/FGTS/permuta e ~40 características (piscina, churrasqueira, quintal, edícula, elevador...).
+- **Tolera erros**: "urupez", "santa roza", "itaquacetuba", "pisina", "apartamneto"; avisa o que corrigiu.
+- **Grafo de relações** (`lib/busca.ts`): imóvel ↔ bairro ↔ cidade ↔ cidades vizinhas, condomínio ↔ bairro,
+  casa ↔ sobrado, churrasqueira ↔ varanda gourmet etc. Quando não há imóvel com tudo o que foi pedido, mostra os
+  **mais parecidos** e diz em que diferem ("Em Vila Costa, também em Suzano", "R$ 620.000, 3% acima do valor").
+  O mesmo grafo escolhe os "Já viu estes imóveis?" da página do anúncio.
+- **Sugestões enquanto digita** (bairros, condomínios, cidades, tipos e características), também com erros e palavras pela metade.
+- Código digitado no campo ("AP0788", "ap 788") abre direto o anúncio.
+
+Tudo roda no próprio site, sem serviço de IA pago. Para ajustar sinônimos, características ou cidades vizinhas,
+edite as listas no começo de `lib/busca.ts`.
+
 ## Formulários
 
 Os formulários (imóvel, fale conosco, financiamento, cadastre seu imóvel) gravam o contato na tabela `leads` do Supabase.
