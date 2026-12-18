@@ -5,7 +5,7 @@ import { FotosService } from "./fotos.service";
 
 const BALDE = "imoveis";
 /** Tamanhos pedidos ao Google: grande para a galeria, média para os cartões (WEBP, bem mais leve que o JPG original). */
-const TAMANHOS = { g: "w1600-l80-rw", m: "w640-l75-rw" } as const;
+const TAMANHOS = { g: "w1280-l80-rw", m: "w560-l75-rw" } as const;
 const GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/([A-Za-z0-9_-]+)/;
 
 type Foto = { g?: string; m?: string; legenda?: string; [k: string]: unknown };
