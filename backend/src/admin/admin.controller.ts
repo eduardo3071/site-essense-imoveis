@@ -1,55 +1,21 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Patch, Post, Put, Query } from "@nestjs/common";
-import { ApiBody, ApiOperation, ApiQuery, ApiSecurity, ApiTags } from "@nestjs/swagger";
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiSecurity, ApiTags } from "@nestjs/swagger";
+import type { Request } from "express";
 import { PrismaService } from "../comum/prisma.service";
 import { avisarSite, limpar, numero } from "../comum/util";
-import { CatalogoService } from "../catalogo/catalogo.service";
+import { CatalogoService, paraImovel } from "../catalogo/catalogo.service";
+import { normalizar } from "../catalogo/texto";
 import type { Prisma } from "../generated/prisma/client";
+import { FotosService } from "./fotos.service";
+import { CATEGORIAS, FINALIDADES, PREFIXOS, TIPOS_CADASTRO, paraLinha, problemas } from "./linha";
 
-const FINALIDADES = ["venda", "locacao", "ambos"];
-const dataOuNulo = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10)) : null);
-const fotosValidas = (v: unknown) =>
-  (Array.isArray(v) ? v : [])
-    .filter((f) => f && typeof f === "object" && typeof (f as { g?: unknown }).g === "string")
-    .map((f) => ({ g: String(f.g), m: String(f.m ?? f.g), legenda: String(f.legenda ?? "").slice(0, 200) }));
+const hoje = () => new Date(new Date().toISOString().slice(0, 10));
+const codigoDe = (c: string) => limpar(decodeURIComponent(c), 30).toUpperCase();
+const capa = (fotos: unknown) => (Array.isArray(fotos) && fotos[0] && typeof fotos[0] === "object" ? String((fotos[0] as { m?: string; g?: string }).m || (fotos[0] as { g?: string }).g || "") : "");
 
-/** Imóvel no formato do site (data/imoveis.json) -> colunas do banco. Só campos públicos. */
-function paraLinha(i: Record<string, any>): Prisma.ImovelCreateInput {
-  const codigo = limpar(i.codigo, 30).toUpperCase();
-  if (!codigo || !i.slug) throw new BadRequestException(`Imóvel sem código ou slug: ${JSON.stringify(i).slice(0, 80)}`);
-  return {
-    codigo,
-    slug: limpar(i.slug, 200),
-    titulo: limpar(i.titulo, 300),
-    tipo: limpar(i.tipo, 60),
-    categoria: limpar(i.categoria, 60),
-    finalidade: FINALIDADES.includes(i.finalidade) ? i.finalidade : "venda",
-    valorVenda: Number(i.valorVenda) || 0,
-    valorLocacao: Number(i.valorLocacao) || 0,
-    condominio: Number(i.condominio) || 0,
-    iptu: Number(i.iptu) || 0,
-    cidade: limpar(i.cidade, 100),
-    bairro: limpar(i.bairro, 100),
-    uf: limpar(i.uf, 2) || "SP",
-    empreendimento: limpar(i.empreendimento, 150),
-    areaUtil: Number(i.areaUtil) || 0,
-    areaTotal: Number(i.areaTotal) || 0,
-    quartos: Math.trunc(Number(i.quartos) || 0),
-    suites: Math.trunc(Number(i.suites) || 0),
-    banheiros: Math.trunc(Number(i.banheiros) || 0),
-    vagas: Math.trunc(Number(i.vagas) || 0),
-    descricao: typeof i.descricao === "string" ? i.descricao.slice(0, 20000) : "",
-    caracteristicas: Array.isArray(i.caracteristicas) ? i.caracteristicas.map((c: unknown) => limpar(c, 80)).filter(Boolean) : [],
-    aceitaFinanciamento: !!i.aceitaFinanciamento,
-    aceitaPermuta: !!i.aceitaPermuta,
-    fgts: !!i.fgts,
-    destaque: !!i.destaque,
-    fotos: fotosValidas(i.fotos),
-    corretorNome: i.corretor?.nome ? limpar(i.corretor.nome, 120) : null,
-    corretorCreci: i.corretor?.nome ? limpar(i.corretor.creci, 40) : null,
-    publicado: i.publicado === undefined ? true : !!i.publicado,
-    atualizadoEm: dataOuNulo(i.atualizadoEm),
-    criadoEm: dataOuNulo(i.criadoEm),
-  };
+/** Imóvel como o editor do portal usa: formato do site + publicado + versão (para não sobrescrever a edição de outra pessoa). */
+function paraEditor(l: Awaited<ReturnType<PrismaService["imovel"]["findUnique"]>> & {}) {
+  return { ...paraImovel(l), publicado: l.publicado, versao: l.updatedAt.toISOString(), url: `/imovel/${l.slug}/${l.codigo}` };
 }
 
 @ApiTags("Administração (token)")
@@ -59,12 +25,15 @@ export class AdminController {
   constructor(
     private readonly db: PrismaService,
     private readonly catalogo: CatalogoService,
+    private readonly fotos: FotosService,
   ) {}
 
   private async mudou() {
     this.catalogo.esquecer();
     return avisarSite();
   }
+
+  // ------------------------------------------------------------ contatos
 
   @Get("leads")
   @ApiOperation({ summary: "Contatos recebidos pelo site (mais recentes primeiro)" })
@@ -73,8 +42,9 @@ export class AdminController {
   @ApiQuery({ name: "pagina", required: false, type: Number })
   async leads(@Query("desde") desde?: string, @Query("semCrm") semCrm?: string, @Query("pagina") pagina?: string) {
     this.db.exigirConfig();
+    const d = desde && /^\d{4}-\d{2}-\d{2}$/.test(desde) ? new Date(desde) : null;
     const where: Prisma.LeadWhereInput = {
-      ...(dataOuNulo(desde) ? { createdAt: { gte: dataOuNulo(desde)! } } : {}),
+      ...(d ? { createdAt: { gte: d } } : {}),
       ...(semCrm === "true" || semCrm === "1" ? { enviadoCrm: false } : {}),
     };
     const p = Math.max(1, numero(pagina) ?? 1);
@@ -85,53 +55,160 @@ export class AdminController {
     return { total, pagina: p, paginas: Math.max(1, Math.ceil(total / 100)), leads: linhas };
   }
 
-  @Get("imoveis")
-  @ApiOperation({ summary: "Todos os imóveis do banco, inclusive os não publicados (resumo)" })
-  async imoveis() {
+  // ------------------------------------------------------------ imóveis
+
+  @Get("opcoes")
+  @ApiOperation({ summary: "Listas para o editor: tipos, categorias, cidades, bairros, características e corretores" })
+  async opcoes() {
     this.db.exigirConfig();
-    return this.db.imovel.findMany({
-      select: { codigo: true, titulo: true, bairro: true, cidade: true, publicado: true, destaque: true, valorVenda: true, valorLocacao: true, atualizadoEm: true },
-      orderBy: { codigo: "asc" },
+    const [lugares, caracs, condominios, equipe] = await Promise.all([
+      this.db.imovel.groupBy({ by: ["cidade", "bairro"], _count: true, orderBy: [{ cidade: "asc" }, { bairro: "asc" }] }),
+      this.db.$queryRaw<{ c: string; n: bigint }[]>`select c, count(*) n from imoveis, unnest(caracteristicas) c group by c order by n desc, c`,
+      this.db.imovel.groupBy({ by: ["empreendimento"], where: { empreendimento: { not: "" } }, orderBy: { empreendimento: "asc" } }),
+      this.db.equipe.findMany({ where: { ativo: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { nome: true, creci: true } }),
+    ]);
+    const cidades = [...new Set(lugares.map((l) => l.cidade).filter(Boolean))];
+    return {
+      tipos: TIPOS_CADASTRO,
+      categorias: CATEGORIAS,
+      finalidades: FINALIDADES,
+      cidades,
+      bairros: Object.fromEntries(cidades.map((c) => [c, lugares.filter((l) => l.cidade === c && l.bairro).map((l) => l.bairro)])),
+      caracteristicas: caracs.map((c) => c.c),
+      empreendimentos: condominios.map((c) => c.empreendimento),
+      corretores: equipe,
+    };
+  }
+
+  @Get("imoveis")
+  @ApiOperation({ summary: "Imóveis do banco, inclusive os fora do site (para a tela de administração)" })
+  @ApiQuery({ name: "q", required: false, description: "código, bairro, cidade, condomínio ou título" })
+  @ApiQuery({ name: "situacao", required: false, enum: ["todos", "publicados", "fora", "destaques"] })
+  @ApiQuery({ name: "pagina", required: false, type: Number })
+  async imoveis(@Query("q") q?: string, @Query("situacao") situacao?: string, @Query("pagina") pagina?: string) {
+    this.db.exigirConfig();
+    const where: Prisma.ImovelWhereInput = {};
+    if (situacao === "publicados") where.publicado = true;
+    if (situacao === "fora") where.publicado = false;
+    if (situacao === "destaques") where.destaque = true;
+    const palavras = normalizar(limpar(q, 100)).split(" ").filter(Boolean);
+    let linhas = await this.db.imovel.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }],
+      select: {
+        codigo: true, slug: true, titulo: true, tipo: true, finalidade: true, bairro: true, cidade: true, empreendimento: true,
+        valorVenda: true, valorLocacao: true, publicado: true, destaque: true, fotos: true, updatedAt: true, quartos: true,
+      },
     });
+    if (palavras.length)
+      linhas = linhas.filter((l) => {
+        const t = normalizar(`${l.codigo} ${l.bairro} ${l.cidade} ${l.empreendimento} ${l.tipo} ${l.titulo}`);
+        return palavras.every((p) => t.includes(p));
+      });
+    const p = Math.max(1, numero(pagina) ?? 1);
+    const porPagina = 30;
+    return {
+      total: linhas.length,
+      pagina: p,
+      paginas: Math.max(1, Math.ceil(linhas.length / porPagina)),
+      imoveis: linhas.slice((p - 1) * porPagina, p * porPagina).map(({ fotos, valorVenda, valorLocacao, updatedAt, ...l }) => ({
+        ...l,
+        valorVenda: Number(valorVenda),
+        valorLocacao: Number(valorLocacao),
+        capa: capa(fotos),
+        totalFotos: Array.isArray(fotos) ? fotos.length : 0,
+        url: `/imovel/${l.slug}/${l.codigo}`,
+        versao: updatedAt.toISOString(),
+      })),
+    };
+  }
+
+  @Get("imoveis/:codigo")
+  @ApiOperation({ summary: "Imóvel completo para editar (mesmo fora do site)" })
+  async imovel(@Param("codigo") codigo: string) {
+    this.db.exigirConfig();
+    const l = await this.db.imovel.findUnique({ where: { codigo: codigoDe(codigo) } });
+    if (!l) throw new NotFoundException("Imóvel não encontrado.");
+    return paraEditor(l);
+  }
+
+  @Post("imoveis")
+  @ApiOperation({
+    summary: "Cadastra um imóvel novo",
+    description: "Sem `codigo`, a API cria o próximo do tipo (ex.: AP0790). O endereço amigável (slug) é gerado sozinho.",
+  })
+  @ApiBody({ schema: { type: "object", example: { tipo: "Casa", categoria: "Residencial", finalidade: "venda", valorVenda: 450000, cidade: "Suzano", bairro: "Centro", quartos: 2, publicado: false } } })
+  async criar(@Body() b: Record<string, any>) {
+    this.db.exigirConfig();
+    b ??= {};
+    const codigo = limpar(b.codigo, 30).toUpperCase() || (await this.proximoCodigo(limpar(b.tipo, 60)));
+    if (await this.db.imovel.findUnique({ where: { codigo }, select: { codigo: true } })) throw new ConflictException(`Já existe um imóvel com o código ${codigo}.`);
+    const linha = paraLinha({ ...b, codigo, slug: "", publicado: !!b.publicado, criadoEm: hoje().toISOString(), atualizadoEm: hoje().toISOString() });
+    const faltando = linha.publicado ? problemas(linha) : [];
+    if (faltando.length) throw new BadRequestException(faltando.join(" "));
+    const l = await this.db.imovel.create({ data: linha });
+    return { ...paraEditor(l), site: l.publicado ? await this.mudou() : "fora do site" };
   }
 
   @Patch("imoveis/:codigo")
-  @ApiOperation({ summary: "Muda um imóvel: publicar/tirar do site, destaque, valores, título, descrição" })
-  @ApiBody({
-    schema: {
-      type: "object",
-      example: { publicado: false },
-      properties: {
-        publicado: { type: "boolean" },
-        destaque: { type: "boolean" },
-        valorVenda: { type: "number" },
-        valorLocacao: { type: "number" },
-        condominio: { type: "number" },
-        iptu: { type: "number" },
-        titulo: { type: "string" },
-        descricao: { type: "string" },
-      },
-    },
+  @ApiOperation({
+    summary: "Muda um imóvel: tirar ou voltar ao site, destaque, valores, dados, características, fotos",
+    description: "Mande só o que mudou. Com `versao` (a que veio ao abrir), a API recusa (409) se outra pessoa salvou antes.",
   })
-  async mudarImovel(@Param("codigo") codigo: string, @Body() b: Record<string, unknown>) {
+  @ApiBody({ schema: { type: "object", example: { publicado: false } } })
+  async mudarImovel(@Param("codigo") codigo: string, @Body() b: Record<string, any>) {
     this.db.exigirConfig();
     b ??= {};
-    const data: Prisma.ImovelUpdateInput = {};
-    for (const k of ["publicado", "destaque"] as const) if (typeof b[k] === "boolean") data[k] = b[k] as boolean;
-    for (const k of ["valorVenda", "valorLocacao", "condominio", "iptu"] as const)
-      if (b[k] !== undefined) {
-        const v = Number(b[k]);
-        if (!Number.isFinite(v) || v < 0) throw new BadRequestException(`${k} precisa ser um número positivo.`);
-        data[k] = v;
-      }
-    if (typeof b.titulo === "string") data.titulo = limpar(b.titulo, 300);
-    if (typeof b.descricao === "string") data.descricao = b.descricao.slice(0, 20000);
-    if (!Object.keys(data).length) throw new BadRequestException("Nada para mudar.");
-    const existe = await this.db.imovel.findUnique({ where: { codigo: limpar(codigo, 30).toUpperCase() }, select: { codigo: true } });
-    if (!existe) throw new NotFoundException("Imóvel não encontrado.");
-    const i = await this.db.imovel.update({ where: { codigo: existe.codigo }, data, select: { codigo: true, publicado: true, destaque: true, titulo: true } });
-    return { ...i, site: await this.mudou() };
+    const atual = await this.db.imovel.findUnique({ where: { codigo: codigoDe(codigo) } });
+    if (!atual) throw new NotFoundException("Imóvel não encontrado.");
+    if (typeof b.versao === "string" && b.versao && b.versao !== atual.updatedAt.toISOString())
+      throw new ConflictException({ message: "Outra pessoa salvou este imóvel enquanto você editava. Confira a versão atual.", atual: paraEditor(atual) });
+    const antes = paraEditor(atual);
+    const { versao: _v, codigo: _c, slug: _s, criadoEm: _cr, atualizadoEm: _a, ...mudancas } = b;
+    if (!Object.keys(mudancas).length) throw new BadRequestException("Nada para mudar.");
+    // Só tirar/voltar ao site ou destaque não mexe na data do anúncio (que ordena "mais recentes").
+    const soSituacao = Object.keys(mudancas).every((k) => k === "publicado" || k === "destaque");
+    const linha = paraLinha({ ...antes, ...mudancas, codigo: atual.codigo, slug: "", atualizadoEm: soSituacao ? antes.atualizadoEm : hoje().toISOString() });
+    const faltando = linha.publicado ? problemas(linha) : [];
+    if (faltando.length) throw new BadRequestException(faltando.join(" "));
+    const { codigo: _x, ...dados } = linha;
+    const l = await this.db.imovel.update({ where: { codigo: atual.codigo }, data: dados });
+    // Fotos nossas que saíram do anúncio são apagadas do Storage.
+    const ficaram = new Set(fotosDe(l.fotos));
+    await Promise.all(fotosDe(atual.fotos).filter((u) => !ficaram.has(u)).map((u) => this.fotos.apagar(u).catch(() => false)));
+    return { ...paraEditor(l), site: atual.publicado || l.publicado ? await this.mudou() : "fora do site" };
   }
+
+  @Post("fotos")
+  @HttpCode(201)
+  @ApiOperation({ summary: "Envia uma foto (corpo = a imagem JPG/PNG/WEBP, até 4 MB). Devolve o endereço público." })
+  @ApiConsumes("image/jpeg", "image/png", "image/webp")
+  @ApiQuery({ name: "codigo", description: "código do imóvel (vira a pasta da foto)" })
+  async enviarFoto(@Query("codigo") codigo: string, @Req() req: Request) {
+    const tipo = String(req.headers["content-type"] ?? "").split(";")[0].trim();
+    if (!Buffer.isBuffer(req.body)) throw new BadRequestException("Envie a imagem no corpo, com Content-Type image/jpeg, image/png ou image/webp.");
+    return this.fotos.enviar(codigoDe(codigo ?? ""), tipo, req.body);
+  }
+
+  @Delete("imoveis/:codigo")
+  @ApiOperation({ summary: "Apaga de vez um imóvel cadastrado por engano (e as fotos dele no Storage). Para vendido, use publicado = false." })
+  async apagar(@Param("codigo") codigo: string) {
+    this.db.exigirConfig();
+    const l = await this.db.imovel.findUnique({ where: { codigo: codigoDe(codigo) } });
+    if (!l) throw new NotFoundException("Imóvel não encontrado.");
+    await this.db.imovel.delete({ where: { codigo: l.codigo } });
+    await Promise.all(fotosDe(l.fotos).map((u) => this.fotos.apagar(u).catch(() => false)));
+    return { apagado: l.codigo, site: l.publicado ? await this.mudou() : "fora do site" };
+  }
+
+  private async proximoCodigo(tipo: string) {
+    const prefixo = PREFIXOS[tipo] ?? "IM";
+    const r = await this.db.$queryRaw<{ n: number | null }[]>`
+      select max(substring(codigo from '^[A-Z]+0*([0-9]+)')::int) n from imoveis where codigo ~ ${`^${prefixo}[0-9]+$`}`;
+    return `${prefixo}${String((r[0]?.n ?? 0) + 1).padStart(4, "0")}`;
+  }
+
+  // ------------------------------------------------------------ importação e equipe
 
   @Put("imoveis")
   @ApiOperation({
@@ -146,9 +223,7 @@ export class AdminController {
     const codigos = new Set(linhas.map((l) => l.codigo));
     if (codigos.size !== linhas.length) throw new BadRequestException("Há códigos repetidos na lista.");
     for (let i = 0; i < linhas.length; i += 50) {
-      await this.db.$transaction(
-        linhas.slice(i, i + 50).map((l) => this.db.imovel.upsert({ where: { codigo: l.codigo }, create: l, update: l })),
-      );
+      await this.db.$transaction(linhas.slice(i, i + 50).map((l) => this.db.imovel.upsert({ where: { codigo: l.codigo }, create: l, update: l })));
     }
     const tirados = await this.db.imovel.updateMany({ where: { codigo: { notIn: [...codigos] }, publicado: true }, data: { publicado: false } });
     return { gravados: linhas.length, tiradosDoSite: tirados.count, site: await this.mudou() };
@@ -181,4 +256,9 @@ export class AdminController {
   async revalidar() {
     return { site: await this.mudou() };
   }
+}
+
+/** Endereços das fotos (grande e miniatura) de um anúncio. */
+function fotosDe(fotos: unknown) {
+  return (Array.isArray(fotos) ? fotos : []).flatMap((f) => (f && typeof f === "object" ? [String(f.g ?? ""), String(f.m ?? "")] : [])).filter(Boolean);
 }

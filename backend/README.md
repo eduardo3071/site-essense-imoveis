@@ -32,14 +32,21 @@ A documentação interativa (Swagger) fica na raiz da API (`/`), e o JSON em `/o
 | Rota | Para quê |
 |---|---|
 | `GET /admin/leads` | contatos recebidos (`desde=AAAA-MM-DD`, `semCrm=true` para os que não chegaram ao CRM) |
-| `GET /admin/imoveis` | todos os imóveis, inclusive os fora do site |
-| `PATCH /admin/imoveis/:codigo` | publicar ou tirar do site, destaque, valores, título, descrição |
+| `GET /admin/imoveis` | todos os imóveis, inclusive os fora do site (`q`, `situacao=publicados/fora/destaques`, `pagina`) |
+| `GET /admin/imoveis/:codigo` | imóvel completo para editar, com `versao` |
+| `GET /admin/opcoes` | listas do editor: tipos, cidades, bairros, condomínios, características, corretores |
+| `POST /admin/imoveis` | cadastra um imóvel; sem `codigo`, cria o próximo do tipo (ex.: CA0531) |
+| `PATCH /admin/imoveis/:codigo` | muda qualquer campo (situação, valores, dados, características, fotos). Com `versao`, recusa (409) se outra pessoa salvou antes |
+| `DELETE /admin/imoveis/:codigo` | apaga de vez (só para cadastro errado; vendido = `publicado: false`) |
+| `POST /admin/fotos?codigo=` | envia uma foto (corpo = imagem JPG/PNG/WEBP) para o Supabase Storage e devolve o endereço |
 | `PUT /admin/imoveis` | importa a lista completa (formato `data/imoveis.json`). Quem não vier na lista sai do site, sem ser apagado |
 | `PUT /admin/equipe` | substitui a equipe; a ordem da lista é a ordem na página |
 | `POST /admin/revalidar` | recarrega o catálogo e pede para o site atualizar na hora |
 
 Depois de qualquer mudança no `/admin`, a API chama `SITE_URL/api/revalidar`, e o site mostra a novidade na hora,
 sem esperar os 5 minutos.
+
+Quem usa estas rotas no dia a dia é a aba **Imóveis do site** do Portal da Equipe (repositório n8n-automation-Whatsapp).
 
 A busca inteligente (`src/catalogo/busca.ts`, `imoveis.ts` e `texto.ts`) é **cópia** de `lib/` do site.
 Se mudar lá, copie para cá também, e vice-versa.
@@ -52,6 +59,7 @@ Se mudar lá, copie para cá também, e vice-versa.
 | `ADMIN_API_TOKEN` | texto aleatório longo (rotas `/admin`) |
 | `CRM_LEADS_URL` / `LEADS_API_TOKEN` | os mesmos que hoje estão no projeto do site (opcional) |
 | `SITE_URL` / `REVALIDATE_TOKEN` | `https://essenseimoveis.vercel.app` e o mesmo `REVALIDATE_TOKEN` do site (opcional) |
+| `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | `https://gezhhpmqkntqmocjkfqg.supabase.co` e a **Secret key** do projeto Site-Essense (*Project Settings → API Keys*). Só para enviar fotos. O balde público `imoveis` é criado sozinho no primeiro envio |
 | `WHATSAPP_ESSENSE` | opcional; o padrão é `551147488349` |
 
 ## Publicar na Vercel

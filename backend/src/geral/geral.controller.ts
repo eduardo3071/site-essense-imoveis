@@ -30,6 +30,7 @@ export class GeralController {
       imoveis_publicados: imoveis,
       admin_configurado: Boolean(process.env.ADMIN_API_TOKEN),
       crm_configurado: Boolean(process.env.CRM_LEADS_URL && process.env.LEADS_API_TOKEN),
+      fotos_configurado: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY),
       site_configurado: Boolean(process.env.SITE_URL && process.env.REVALIDATE_TOKEN),
     };
   }

@@ -9,7 +9,7 @@ export default function CartaoImovel({ i, pretensao, prioridade }: { i: Imovel; 
     <Link href={urlImovel(i)} className="cartao">
       <div className="cartao-foto">
         {foto ? (
-          <img src={foto.g.replace(/=w\d+-h\d+$/, '=w640-h480')} alt={`${i.tipo} em ${i.bairro}, ${i.cidade}`} loading={prioridade ? 'eager' : 'lazy'} />
+          <img src={/googleusercontent\.com/.test(foto.g) ? foto.g.replace(/=w\d+-h\d+$/, '=w640-h480') : foto.m || foto.g} alt={`${i.tipo} em ${i.bairro}, ${i.cidade}`} loading={prioridade ? 'eager' : 'lazy'} />
         ) : (
           <img src="/marca/chaves-dourado.png" alt="" style={{ objectFit: 'contain', padding: 40 }} />
         )}

@@ -12,6 +12,8 @@ export async function criarApp() {
   // A importação completa de imóveis (PUT /admin/imoveis) tem uns 3 MB; a Vercel aceita até 4,5 MB.
   app.useBodyParser("json", { limit: "4mb" });
   app.useBodyParser("urlencoded", { extended: false, limit: "100kb" });
+  // Fotos (POST /admin/fotos): a imagem vem crua no corpo.
+  app.useBodyParser("raw", { type: ["image/jpeg", "image/png", "image/webp"], limit: "4mb" });
   // Rotas públicas podem ser chamadas de qualquer site (só leitura e o formulário de contato).
   app.enableCors({ origin: true, methods: ["GET", "POST"], allowedHeaders: ["Content-Type"] });
   app.disable("x-powered-by");
