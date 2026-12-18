@@ -59,7 +59,8 @@ export class FotosService {
     return r.ok;
   }
 
-  private async criarBalde() {
+  /** Cria o balde público (se já existir, o Storage só recusa e nada muda). */
+  async criarBalde() {
     await fetch(`${this.base}/storage/v1/bucket`, {
       method: "POST",
       headers: this.cab({ "Content-Type": "application/json" }),

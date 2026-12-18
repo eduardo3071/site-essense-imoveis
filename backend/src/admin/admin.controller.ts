@@ -6,6 +6,7 @@ import { avisarSite, limpar, numero } from "../comum/util";
 import { CatalogoService, paraImovel } from "../catalogo/catalogo.service";
 import { normalizar } from "../catalogo/texto";
 import type { Prisma } from "../generated/prisma/client";
+import { CopiaKenloService } from "./copia-kenlo.service";
 import { FotosService } from "./fotos.service";
 import { CATEGORIAS, FINALIDADES, PREFIXOS, TIPOS_CADASTRO, paraLinha, problemas } from "./linha";
 
@@ -26,6 +27,7 @@ export class AdminController {
     private readonly db: PrismaService,
     private readonly catalogo: CatalogoService,
     private readonly fotos: FotosService,
+    private readonly copia: CopiaKenloService,
   ) {}
 
   private async mudou() {
@@ -177,6 +179,33 @@ export class AdminController {
     const ficaram = new Set(fotosDe(l.fotos));
     await Promise.all(fotosDe(atual.fotos).filter((u) => !ficaram.has(u)).map((u) => this.fotos.apagar(u).catch(() => false)));
     return { ...paraEditor(l), site: atual.publicado || l.publicado ? await this.mudou() : "fora do site" };
+  }
+
+  @Get("fotos/copiar-kenlo")
+  @ApiOperation({ summary: "Quantas fotos ainda estão no Google do Kenlo e quantas já foram copiadas para o Storage" })
+  situacaoCopia() {
+    return this.copia.situacao();
+  }
+
+  @Post("fotos/copiar-kenlo")
+  @ApiOperation({
+    summary: "Copia as fotos do Google do Kenlo para o Supabase Storage, em lotes (~40 s). Chame de novo com depois = proximo até proximo vir null.",
+  })
+  @ApiQuery({ name: "depois", required: false, description: "código do último imóvel do lote anterior" })
+  async copiarKenlo(@Query("depois") depois?: string) {
+    const r = await this.copia.lote(depois ?? "");
+    if (r.fotos) this.catalogo.esquecer();
+    if (r.fotos && !r.proximo) await avisarSite();
+    return r;
+  }
+
+  @Post("fotos/copiar-urls")
+  @ApiOperation({ summary: "Copia fotos avulsas do Google do Kenlo (até 80, ex.: as do CRM) e devolve o endereço novo de cada uma" })
+  @ApiBody({ schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } } } })
+  copiarUrls(@Body() corpo: { urls?: unknown }) {
+    const urls = Array.isArray(corpo?.urls) ? corpo.urls.filter((u): u is string => typeof u === "string") : [];
+    if (!urls.length) throw new BadRequestException("Envie { urls: [...] }.");
+    return this.copia.copiarUrls(urls);
   }
 
   @Post("fotos")

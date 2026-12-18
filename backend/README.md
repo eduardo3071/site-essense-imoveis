@@ -38,6 +38,8 @@ A documentação interativa (Swagger) fica na raiz da API (`/`), e o JSON em `/o
 | `POST /admin/imoveis` | cadastra um imóvel; sem `codigo`, cria o próximo do tipo (ex.: CA0531) |
 | `PATCH /admin/imoveis/:codigo` | muda qualquer campo (situação, valores, dados, características, fotos). Com `versao`, recusa (409) se outra pessoa salvou antes |
 | `DELETE /admin/imoveis/:codigo` | apaga de vez (só para cadastro errado; vendido = `publicado: false`) |
+| `GET/POST /admin/fotos/copiar-kenlo?depois=` | copia as fotos que ainda estão no Google do Kenlo para o Storage (lotes de ~40 s; repita com `depois` = `proximo` até vir `null`). Fotos da equipe vão no primeiro lote |
+| `POST /admin/fotos/copiar-urls` | copia fotos avulsas do Kenlo (ex.: do CRM), até 80 por vez |
 | `POST /admin/fotos?codigo=` | envia uma foto (corpo = imagem JPG/PNG/WEBP) para o Supabase Storage e devolve o endereço |
 | `PUT /admin/imoveis` | importa a lista completa (formato `data/imoveis.json`). Quem não vier na lista sai do site, sem ser apagado |
 | `PUT /admin/equipe` | substitui a equipe; a ordem da lista é a ordem na página |
