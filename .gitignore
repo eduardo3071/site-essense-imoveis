@@ -6,7 +6,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .vercel
-# backup do Kenlo: nunca versionar (tem dados pessoais)
+# backups e planilhas: nunca versionar (têm dados pessoais)
 Backup-Essense*
 *.zip
 *.xlsx

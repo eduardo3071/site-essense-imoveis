@@ -8,7 +8,7 @@ export const FINALIDADES = ["venda", "locacao", "ambos"];
 export const TIPOS_CADASTRO = TIPOS.flatMap((t) => t.inclui);
 export const CATEGORIAS = ["Residencial", "Comercial", "Industrial", "Rural"];
 
-/** Prefixo do código por tipo (o mesmo padrão do Kenlo: AP0788, SO0541...). */
+/** Prefixo do código por tipo (padrão da Essense: AP0788, SO0541...). */
 export const PREFIXOS: Record<string, string> = {
   Apartamento: "AP", "Apartamento Duplex": "AD", Cobertura: "CO", Studio: "ST", Loft: "LF", Casa: "CA", Sobrado: "SO",
   Terreno: "TE", Chácara: "CH", Sítio: "SI", Fazenda: "FA", Salão: "SL", Loja: "LJ", Sala: "SA", Galpão: "GA", Prédio: "PR",
@@ -41,7 +41,7 @@ export function tituloDe(i: { tipo: string; finalidade: string; quartos: number;
   return `${i.tipo} ${oque}${quartos}${onde}`;
 }
 
-/** Imóvel no formato do site (data/imoveis.json ou o editor do portal) -> colunas do banco. Só campos públicos. */
+/** Imóvel no formato do site (editor do portal ou PUT /admin/imoveis) -> colunas do banco. Só campos públicos. */
 export function paraLinha(i: Record<string, any>): Prisma.ImovelCreateInput {
   const codigo = limpar(i.codigo, 30).toUpperCase();
   if (!/^[A-Z0-9-]{3,30}$/.test(codigo)) throw new BadRequestException(`Código inválido: "${codigo}". Use letras e números (ex.: AP0788).`);

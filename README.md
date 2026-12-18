@@ -1,7 +1,8 @@
 # Site Essense Imóveis
 
-Réplica do site [essenseimoveis.com.br](https://www.essenseimoveis.com.br/) (hoje no Kenlo), feita em Next.js para publicar na Vercel,
-com os imóveis do backup do Kenlo Imob.
+Site público da Essense Imóveis ([essenseimoveis.com.br](https://www.essenseimoveis.com.br/)), em Next.js na Vercel.
+Não depende do Kenlo: os imóveis, a equipe e as fotos ficam no Supabase e são editados pelo
+[Portal da Equipe](https://portal-essense-n8n.vercel.app) (aba Imóveis).
 
 | Página | Endereço |
 |---|---|
@@ -10,7 +11,7 @@ com os imóveis do backup do Kenlo Imob.
 | Ficha do imóvel: fotos em tela cheia, valores, características, WhatsApp, formulário, imóveis parecidos | `/imovel/sobrado-mogi-das-cruzes-3-quartos-125-m/SO0541` |
 | Institucional | `/quem-somos`, `/nossa-equipe` (e `/corretores`), `/financiamento-e-bancos`, `/cadastre-seu-imovel`, `/fale-conosco`, `/politica-de-privacidade` |
 
-Links antigos do Kenlo continuam funcionando: `/imovel/.../SO0541-HAC0` leva para o imóvel `SO0541`, e `/centro-suzano` para a busca do bairro.
+Links do site antigo continuam funcionando: `/imovel/.../SO0541-HAC0` leva para o imóvel `SO0541`, e `/centro-suzano` para a busca do bairro.
 Também tem `sitemap.xml`, `robots.txt` e dados estruturados para o Google.
 
 ## Backend (API NestJS + Prisma)
@@ -33,21 +34,12 @@ As tabelas e as regras de segurança estão em [`supabase/schema.sql`](supabase/
 **Editar um imóvel:** Supabase → *Table Editor* → `imoveis`. Para tirar do site, desmarque `publicado`.
 O site mostra a mudança em até **5 minutos**, ou na hora chamando `POST /api/revalidar` com `Authorization: Bearer <REVALIDATE_TOKEN>`.
 
-**Recarregar tudo a partir de um backup novo do Kenlo** (no seu computador, com `SUPABASE_URL` e `SUPABASE_SECRET_KEY` no `.env.local`):
+**Cadastrar, editar, tirar do site e trocar fotos:** pelo Portal da Equipe (aba Imóveis), que usa as rotas `/admin` da API.
 
-```bash
-npm run dados -- "C:\caminho\Backup-Essense"
-npm run enviar
-```
+O site só mostra dados públicos: **não** entram proprietário, rua/número/CEP/coordenadas, anotações internas, valores de avaliação,
+nem nenhum dado de cliente. **Este repositório é público**: backups e planilhas nunca vão para o GitHub (o `.gitignore` bloqueia `.zip` e `.xlsx`).
 
-O `npm run dados` só copia o que já é público no site atual: imóveis **Ativos** marcados para **publicar no site**, com título, descrição
-do anúncio, valores, bairro, cidade, metragens, características, fotos e o corretor captador (nome e CRECI).
-**Não** entram: proprietário, rua/número/CEP/coordenadas, anotações internas, valores de avaliação, nem nenhum dado de cliente.
-O backup nunca deve ir para o GitHub (o `.gitignore` bloqueia `.zip` e `.xlsx`): **este repositório é público**.
-O `npm run enviar` atualiza os imóveis e marca como não publicados os que saíram do arquivo (não apaga nada).
-
-Sem as variáveis do Supabase, o site usa os arquivos `data/*.json` (útil para rodar no computador).
-As fotos continuam no endereço do Google usado pelo Kenlo (`lh3.googleusercontent.com`).
+As fotos ficam no Supabase Storage do projeto (balde público `imoveis`), em WEBP: `g` (1280 px, galeria) e `m` (560 px, cartões).
 
 ## Busca inteligente
 
@@ -70,7 +62,7 @@ edite as listas no começo de `lib/busca.ts`.
 ## Formulários
 
 Os formulários (imóvel, fale conosco, financiamento, cadastre seu imóvel) gravam o contato na tabela `leads` do Supabase.
-Se o CRM estiver configurado, o contato também vira lead no funil (`POST /api/leads` do repositório Kenlo-Imob-Essense)
+Se o CRM estiver configurado, o contato também vira lead no funil (`POST /api/leads` do CRM, https://essense-crm.vercel.app)
 e fica com `enviado_crm = true`. O visitante sempre vê também o botão para enviar a mesma mensagem no WhatsApp da Essense.
 
 ## Variáveis na Vercel
@@ -90,7 +82,7 @@ A **Secret key** do Supabase **não** vai para a Vercel: o site só precisa da P
 
 1. Vercel → **Add New → Project** → importe `site-essense-imoveis` (framework Next.js, sem configuração extra).
 2. Cadastre as variáveis acima e clique em **Deploy** (ou **Redeploy**, se o projeto já existir).
-3. Quando estiver tudo conferido, aponte o domínio `essenseimoveis.com.br` para a Vercel (*Settings → Domains*) e desligue o site do Kenlo.
+3. Quando estiver tudo conferido, aponte o domínio `essenseimoveis.com.br` para a Vercel (*Settings → Domains*).
 
 ## Rodar no computador
 

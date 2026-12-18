@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { AdminController } from "./admin/admin.controller";
-import { CopiaKenloService } from "./admin/copia-kenlo.service";
 import { FotosService } from "./admin/fotos.service";
 import { CatalogoService } from "./catalogo/catalogo.service";
 import { AcessoGuard } from "./comum/acesso";
@@ -12,6 +11,6 @@ import { ImoveisController } from "./imoveis/imoveis.controller";
 
 @Module({
   controllers: [GeralController, ImoveisController, ContatosController, AdminController],
-  providers: [PrismaService, CatalogoService, FotosService, CopiaKenloService, { provide: APP_GUARD, useClass: AcessoGuard }],
+  providers: [PrismaService, CatalogoService, FotosService, { provide: APP_GUARD, useClass: AcessoGuard }],
 })
 export class AppModule {}

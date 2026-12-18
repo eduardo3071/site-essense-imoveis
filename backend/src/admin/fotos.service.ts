@@ -46,7 +46,7 @@ export class FotosService {
     return { url: `${this.base}/storage/v1/object/public/${BALDE}/${caminho}` };
   }
 
-  /** Apaga do Storage só fotos que estão no nosso balde (as antigas do Kenlo ficam onde estão). */
+  /** Apaga do Storage só fotos que estão no nosso balde (endereços de fora são só tirados do anúncio). */
   async apagar(url: string) {
     const prefixo = `${this.base}/storage/v1/object/public/${BALDE}/`;
     if (!this.configurado() || !url.startsWith(prefixo)) return false;

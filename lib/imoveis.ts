@@ -139,7 +139,7 @@ export type Catalogo = ReturnType<typeof criarCatalogo>;
 export function criarCatalogo(IMOVEIS: Imovel[], EQUIPE: Pessoa[]) {
   function buscarPorCodigo(codigo: string) {
     const c = decodeURIComponent(codigo).toUpperCase().trim();
-    // Links antigos do Kenlo terminam com um sufixo ("SO0541-HAC0").
+    // Links do site antigo terminam com um sufixo ("SO0541-HAC0").
     return IMOVEIS.find((i) => i.codigo.toUpperCase() === c) ?? IMOVEIS.find((i) => i.codigo.toUpperCase() === c.split('-')[0]);
   }
 
@@ -186,14 +186,14 @@ export function criarCatalogo(IMOVEIS: Imovel[], EQUIPE: Pessoa[]) {
       .map((g) => ({
         titulo: `${g.tipo.plural} ${g.pretensao === 'comprar' ? 'à venda' : 'para alugar'} ${g.i.bairro}`,
         url: `/imoveis/${PRETENSAO_SLUG[g.pretensao]}/${g.tipo.slug}/${slug(g.i.cidade)}/${slug(g.i.bairro)}`,
-        foto: g.i.fotos[0].g,
+        foto: g.i.fotos[0].m || g.i.fotos[0].g,
         total: g.total
       }));
   }
 
   function destaques(pretensao: Pretensao, qtd = 8) {
     const base = IMOVEIS.filter((i) => i.fotos.length && (pretensao === 'comprar' ? paraVenda(i) : paraAlugar(i)));
-    // Primeiro os marcados como destaque no Kenlo; depois os atualizados mais recentemente.
+    // Primeiro os marcados como destaque; depois os atualizados mais recentemente.
     return [...base.filter((i) => i.destaque), ...base.filter((i) => !i.destaque)].slice(0, qtd);
   }
 

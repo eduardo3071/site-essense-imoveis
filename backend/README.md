@@ -21,7 +21,7 @@ A documentação interativa (Swagger) fica na raiz da API (`/`), e o JSON em `/o
 | `GET /saude` | API no ar, banco ok, quantos imóveis estão publicados e o que está configurado |
 | `GET /catalogo` | tudo que o site precisa: imóveis publicados (só a capa) e equipe ativa |
 | `GET /imoveis` | lista com filtros (`pretensao`, `tipo`, `cidade`, `bairro`, `quartos`, `precoMax`…), ordem e páginas. Com `q`, usa a busca inteligente |
-| `GET /imoveis/:codigo` | anúncio completo, com todas as fotos e a descrição. Aceita os links antigos do Kenlo (`SO0541-HAC0`) |
+| `GET /imoveis/:codigo` | anúncio completo, com todas as fotos e a descrição. Aceita os links do site antigo (`SO0541-HAC0`) |
 | `GET /imoveis/:codigo/parecidos` | imóveis parecidos |
 | `GET /busca?q=` | busca inteligente: o que entendeu, correções de digitação, imóveis iguais e os mais parecidos |
 | `GET /sugestoes`, `/destaques`, `/cidades`, `/equipe` | campo de busca, página inicial, bairros/condomínios, "Nossa equipe" |
@@ -38,10 +38,8 @@ A documentação interativa (Swagger) fica na raiz da API (`/`), e o JSON em `/o
 | `POST /admin/imoveis` | cadastra um imóvel; sem `codigo`, cria o próximo do tipo (ex.: CA0531) |
 | `PATCH /admin/imoveis/:codigo` | muda qualquer campo (situação, valores, dados, características, fotos). Com `versao`, recusa (409) se outra pessoa salvou antes |
 | `DELETE /admin/imoveis/:codigo` | apaga de vez (só para cadastro errado; vendido = `publicado: false`) |
-| `GET/POST /admin/fotos/copiar-kenlo?depois=` | copia as fotos que ainda estão no Google do Kenlo para o Storage (lotes de ~40 s; repita com `depois` = `proximo` até vir `null`). Fotos da equipe vão no primeiro lote |
-| `POST /admin/fotos/copiar-urls` | copia fotos avulsas do Kenlo (ex.: do CRM), até 80 por vez |
 | `POST /admin/fotos?codigo=` | envia uma foto (corpo = imagem JPG/PNG/WEBP) para o Supabase Storage e devolve o endereço |
-| `PUT /admin/imoveis` | importa a lista completa (formato `data/imoveis.json`). Quem não vier na lista sai do site, sem ser apagado |
+| `PUT /admin/imoveis` | importa a lista completa (mesmo formato do editor do portal). Quem não vier na lista sai do site, sem ser apagado |
 | `PUT /admin/equipe` | substitui a equipe; a ordem da lista é a ordem na página |
 | `POST /admin/revalidar` | recarrega o catálogo e pede para o site atualizar na hora |
 
@@ -85,10 +83,3 @@ npm install
 npm run dev
 ```
 
-Para importar os imóveis de `data/*.json` (substitui o antigo `npm run enviar`):
-
-```bash
-API_URL=https://SUA-API.vercel.app npm run importar
-```
-
-O `ADMIN_API_TOKEN` vem do `.env`.

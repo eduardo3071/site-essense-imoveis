@@ -1,4 +1,4 @@
-// Dados institucionais da Essense (os mesmos do site atual no Kenlo).
+// Dados institucionais da Essense .
 export const SITE = {
   nome: 'Essense Imóveis',
   razao: 'Essense Negócios Imobiliários',

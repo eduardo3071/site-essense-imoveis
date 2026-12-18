@@ -17,7 +17,7 @@ export default async function Equipe() {
           <div className="equipe">
             {EQUIPE.map((p) => (
               <div key={p.nome} className="pessoa">
-                {p.foto ? <img src={p.foto.replace(/=w\d+-h\d+$/, '=w300-h300')} alt={`Foto de ${p.nome}`} loading="lazy" /> : null}
+                {p.foto ? <img src={p.foto} alt={`Foto de ${p.nome}`} loading="lazy" /> : null}
                 <b>{p.nome}</b>
                 <span className="muted pequeno">{cargo(p.cargo)}</span>
                 {p.creci && <span className="muted pequeno" style={{ display: 'block' }}>CRECI {p.creci}</span>}

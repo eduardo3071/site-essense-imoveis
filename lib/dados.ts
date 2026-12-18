@@ -9,7 +9,7 @@ import { criarCatalogo, type Foto, type Imovel, type Pessoa } from './imoveis';
  * 1. Com SITE_API_URL (Vercel), tudo vem da API do site (pasta backend/, NestJS + Prisma).
  * 2. Com SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY configurados (Vercel), os imóveis e a equipe vêm do
  * Supabase e são atualizados a cada 5 minutos (ou na hora, chamando /api/revalidar).
- * Sem essas variáveis (ex.: rodando no computador sem .env.local), usa os arquivos data/*.json.
+ * Sem nenhuma das duas, o site fica sem imóveis (configure o .env.local para rodar no computador).
  */
 export const URL_SUPABASE = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 export const CHAVE_SUPABASE = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
@@ -97,13 +97,9 @@ function deLinha(l: Linha): Imovel {
   } as Imovel;
 }
 
-// Arquivos locais (usados só sem Supabase). Carregados sob demanda para não pesar quando o banco está ligado.
+// Sem API nem Supabase configurados: catálogo vazio.
 async function locais() {
-  const [{ default: imoveis }, { default: equipe }] = await Promise.all([import('@/data/imoveis.json'), import('@/data/equipe.json')]);
-  return {
-    imoveis: (imoveis as Omit<Imovel, 'totalFotos'>[]).map((i) => ({ ...i, totalFotos: i.fotos.length })) as Imovel[],
-    equipe: equipe as Pessoa[]
-  };
+  return { imoveis: [] as Imovel[], equipe: [] as Pessoa[] };
 }
 
 // O índice da busca inteligente leva ~0,1 s para montar: fica guardado enquanto os imóveis não mudarem.

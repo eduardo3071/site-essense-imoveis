@@ -24,7 +24,7 @@ export async function generateStaticParams() {
   return (await catalogo()).IMOVEIS.map((i) => ({ slug: i.slug, codigo: i.codigo }));
 }
 
-/** Acha pelo código (aceita o formato antigo do Kenlo, "SO0541-HAC0") e carrega o anúncio completo. */
+/** Acha pelo código (aceita o formato do site antigo, "SO0541-HAC0") e carrega o anúncio completo. */
 async function achar(codigo: string) {
   const c = await catalogo();
   const resumo = c.buscarPorCodigo(codigo);

@@ -82,7 +82,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
           <div className="carrossel">
             {maisBuscados().map((b) => (
               <Link key={b.url} href={b.url} className="buscado">
-                <img src={b.foto.replace(/=w\d+-h\d+$/, '=w480-h360')} alt="" loading="lazy" />
+                <img src={b.foto} alt="" loading="lazy" />
                 <span>{b.titulo}</span>
               </Link>
             ))}

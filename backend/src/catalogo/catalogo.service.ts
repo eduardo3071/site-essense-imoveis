@@ -81,7 +81,7 @@ export class CatalogoService {
     return { ...criarCatalogo(imoveis, equipe), indice: criarIndice(imoveis), em: Date.now() };
   }
 
-  /** Imóvel completo (todas as fotos), só se estiver publicado. Aceita o sufixo dos links antigos do Kenlo. */
+  /** Imóvel completo (todas as fotos), só se estiver publicado. Aceita o sufixo dos links do site antigo. */
   async completo(codigo: string) {
     this.db.exigirConfig();
     const c = decodeURIComponent(codigo).toUpperCase().trim();

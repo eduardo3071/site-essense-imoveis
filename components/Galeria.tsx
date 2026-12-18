@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 type Foto = { g: string; m: string; legenda: string };
-const tamanho = (url: string, w: number, h: number) => url.replace(/=w\d+-h\d+$/, `=w${w}-h${h}`);
 
 export default function Galeria({ fotos, titulo }: { fotos: Foto[]; titulo: string }) {
   const [aberta, setAberta] = useState<number | null>(null);
@@ -31,7 +30,7 @@ export default function Galeria({ fotos, titulo }: { fotos: Foto[]; titulo: stri
       <div className={`galeria${capa.length === 1 ? ' galeria-1' : ''}`}>
         {capa.map((f, n) => (
           <button key={f.g} type="button" onClick={() => setAberta(n)} aria-label={`Ampliar foto ${n + 1} de ${fotos.length}`}>
-            <img src={tamanho(f.g, n === 0 ? 1280 : 640, n === 0 ? 960 : 480)} alt={f.legenda || `${titulo} - foto ${n + 1}`} loading={n === 0 ? 'eager' : 'lazy'} />
+            <img src={n === 0 ? f.g : f.m || f.g} alt={f.legenda || `${titulo} - foto ${n + 1}`} loading={n === 0 ? 'eager' : 'lazy'} />
           </button>
         ))}
         <button type="button" className="btn btn-claro galeria-todas" onClick={() => setAberta(0)}>
@@ -50,7 +49,7 @@ export default function Galeria({ fotos, titulo }: { fotos: Foto[]; titulo: stri
             </button>
           </div>
           <div className="visor-foto">
-            <img src={tamanho(fotos[aberta].g, 1920, 1440)} alt={fotos[aberta].legenda || `${titulo} - foto ${aberta + 1}`} />
+            <img src={fotos[aberta].g} alt={fotos[aberta].legenda || `${titulo} - foto ${aberta + 1}`} />
             <button type="button" className="visor-ant" onClick={() => ir(-1)} aria-label="Foto anterior">
               ‹
             </button>

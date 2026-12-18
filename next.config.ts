@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Endereços do site antigo (Kenlo) que mudaram de nome.
+  // Endereços do site antigo que mudaram de nome.
   async redirects() {
     return [
       { source: '/corretores', destination: '/nossa-equipe', permanent: true },

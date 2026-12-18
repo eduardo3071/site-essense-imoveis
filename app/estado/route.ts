@@ -15,7 +15,7 @@ export async function GET() {
     }
   }
   return Response.json({
-    fonte: usaApi ? 'API do site (NestJS)' : usaSupabase ? 'Supabase direto' : 'arquivos data/*.json',
+    fonte: usaApi ? 'API do site (NestJS)' : usaSupabase ? 'Supabase direto' : 'nenhuma (configure SITE_API_URL)',
     SITE_API_URL: usaApi ? `definida (${new URL(URL_API).host})` : 'não definida',
     api,
     versao: (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7)

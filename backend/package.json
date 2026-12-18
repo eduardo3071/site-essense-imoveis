@@ -8,8 +8,7 @@
     "build": "prisma generate && rm -rf dist && tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "dev": "npm run build && npm start",
-    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "importar": "node --env-file-if-exists=.env scripts/importar.mjs"
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
