@@ -13,6 +13,12 @@ com os imóveis do backup do Kenlo Imob.
 Links antigos do Kenlo continuam funcionando: `/imovel/.../SO0541-HAC0` leva para o imóvel `SO0541`, e `/centro-suzano` para a busca do bairro.
 Também tem `sitemap.xml`, `robots.txt` e dados estruturados para o Google.
 
+## Backend (API NestJS + Prisma)
+
+A pasta [`backend/`](backend/README.md) é a API do site. Ela entrega o catálogo, a busca inteligente, os anúncios e a equipe, recebe os contatos dos formulários e tem rotas de administração.
+Com `SITE_API_URL` configurada na Vercel, o site lê tudo por ela. Sem essa variável, o site lê o Supabase direto, como antes.
+Diagnóstico: `/estado` mostra de onde o site está lendo os dados.
+
 ## Dados (Supabase)
 
 Os imóveis, a equipe e os contatos do site ficam no Supabase, projeto **Site-Essense** (`gezhhpmqkntqmocjkfqg`).
@@ -76,6 +82,7 @@ e fica com `enviado_crm = true`. O visitante sempre vê também o botão para en
 | `SUPABASE_PUBLISHABLE_KEY` | Publishable key do projeto (`sb_publishable_…`) |
 | `REVALIDATE_TOKEN` | texto aleatório longo (opcional) |
 | `CRM_LEADS_URL` / `LEADS_API_TOKEN` | opcional, para mandar os contatos ao CRM |
+| `SITE_API_URL` | endereço da API do site (`backend/`). Com ela, o site lê e envia tudo pela API |
 
 A **Secret key** do Supabase **não** vai para a Vercel: o site só precisa da Publishable key.
 

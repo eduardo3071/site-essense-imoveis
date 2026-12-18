@@ -4,17 +4,32 @@ import { criarIndice } from './busca';
 import { criarCatalogo, type Foto, type Imovel, type Pessoa } from './imoveis';
 
 /**
- * Fonte dos dados do site.
+ * Fonte dos dados do site, nesta ordem:
  *
- * Com SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY configurados (Vercel), os imóveis e a equipe vêm do
+ * 1. Com SITE_API_URL (Vercel), tudo vem da API do site (pasta backend/, NestJS + Prisma).
+ * 2. Com SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY configurados (Vercel), os imóveis e a equipe vêm do
  * Supabase e são atualizados a cada 5 minutos (ou na hora, chamando /api/revalidar).
  * Sem essas variáveis (ex.: rodando no computador sem .env.local), usa os arquivos data/*.json.
  */
 export const URL_SUPABASE = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 export const CHAVE_SUPABASE = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
 export const usaSupabase = Boolean(URL_SUPABASE && CHAVE_SUPABASE);
+export const URL_API = (process.env.SITE_API_URL ?? '').replace(/\/$/, '');
+export const usaApi = Boolean(URL_API);
 export const TAG_DADOS = 'imoveis';
 const ATUALIZAR_A_CADA = 300; // segundos
+
+/** GET na API do site (backend/). `null` quando o imóvel não existe (404). */
+async function api<T>(caminho: string): Promise<T | null> {
+  const r = await fetch(`${URL_API}${caminho}`, {
+    headers: { Accept: 'application/json' },
+    next: { revalidate: ATUALIZAR_A_CADA, tags: [TAG_DADOS] },
+    signal: AbortSignal.timeout(30000)
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`API do site respondeu ${r.status} em ${caminho.split('?')[0]}`);
+  return r.json() as Promise<T>;
+}
 
 async function rest<T>(caminho: string): Promise<T> {
   const r = await fetch(`${URL_SUPABASE}/rest/v1/${caminho}`, {
@@ -101,6 +116,11 @@ function indiceDe(imoveis: Imovel[]) {
 
 /** Todos os imóveis publicados (só a foto de capa; com a descrição, usada pela busca) e a equipe. */
 export const catalogo = cache(async () => {
+  if (usaApi) {
+    const r = await api<{ imoveis: Imovel[]; equipe: Pessoa[] }>('/catalogo');
+    const imoveis = r?.imoveis ?? [];
+    return { ...criarCatalogo(imoveis, r?.equipe ?? []), indice: indiceDe(imoveis) };
+  }
   if (!usaSupabase) {
     const { imoveis, equipe } = await locais();
     return { ...criarCatalogo(imoveis, equipe), indice: indiceDe(imoveis) };
@@ -118,6 +138,7 @@ export const catalogo = cache(async () => {
 
 /** Imóvel completo (todas as fotos e a descrição), para a página do anúncio. */
 export const imovelCompleto = cache(async (codigo: string): Promise<Imovel | undefined> => {
+  if (usaApi) return (await api<Imovel>(`/imoveis/${encodeURIComponent(codigo)}`)) ?? undefined;
   if (!usaSupabase) return (await locais()).imoveis.find((i) => i.codigo === codigo);
   const [l] = await rest<Linha[]>(`imoveis?select=*&publicado=is.true&codigo=eq.${encodeURIComponent(codigo)}&limit=1`);
   return l ? deLinha(l) : undefined;

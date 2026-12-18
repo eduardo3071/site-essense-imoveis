@@ -1,6 +1,7 @@
 'use server';
 
-import { CHAVE_SUPABASE, URL_SUPABASE, usaSupabase } from '@/lib/dados';
+import { CHAVE_SUPABASE, URL_API, URL_SUPABASE, usaApi, usaSupabase } from '@/lib/dados';
+import { headers } from 'next/headers';
 import { SITE } from '@/lib/site';
 
 export type RespostaContato = { ok: boolean; mensagem: string; whats?: string };
@@ -14,6 +15,11 @@ const limpar = (v: FormDataEntryValue | null, max = 1000) => String(v ?? '').rep
  */
 export async function enviarContato(_: RespostaContato | null, form: FormData): Promise<RespostaContato> {
   if (limpar(form.get('site'))) return { ok: true, mensagem: 'Recebemos sua mensagem.' }; // campo escondido: robô
+  if (usaApi) {
+    const r = await enviarPelaApi(form);
+    if (r) return r;
+    // API fora do ar: segue pelo caminho antigo (CRM + Supabase) para não perder o contato.
+  }
   const nome = limpar(form.get('nome'), 120);
   const telefone = limpar(form.get('telefone'), 40);
   const email = limpar(form.get('email'), 160);
@@ -58,6 +64,34 @@ export async function enviarContato(_: RespostaContato | null, form: FormData): 
   if (noCrm || salvo) return { ok: true, mensagem: 'Recebemos seu contato! Um corretor da Essense vai falar com você em breve.', whats };
   if (!process.env.CRM_LEADS_URL && !usaSupabase) return { ok: true, mensagem: 'Para concluir, envie a mensagem pronta no WhatsApp da Essense.', whats };
   return { ok: true, mensagem: 'Não conseguimos registrar agora. Envie a mensagem pronta no WhatsApp e a gente responde por lá.', whats };
+}
+
+const CAMPOS = ['nome', 'telefone', 'email', 'mensagem', 'assunto', 'codigo', 'interesse', 'tipoImovel', 'finalidade', 'bairroImovel', 'valorPretendido'];
+
+/** API do site (backend/): ela valida, grava o contato, manda ao CRM e devolve o link do WhatsApp. */
+async function enviarPelaApi(form: FormData): Promise<RespostaContato | null> {
+  const corpo: Record<string, string | boolean> = { aceite: form.get('aceite') === 'on' };
+  for (const k of CAMPOS) {
+    const v = limpar(form.get(k), 1500);
+    if (v) corpo[k] = v;
+  }
+  const h = await headers();
+  const ip = (h.get('x-forwarded-for') ?? h.get('x-real-ip') ?? '').split(',')[0].trim();
+  try {
+    const r = await fetch(`${URL_API}/contatos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(ip ? { 'X-Cliente-IP': ip } : {}) },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(20000),
+      cache: 'no-store'
+    });
+    if (r.status === 429) return { ok: false, mensagem: 'Muitos envios seguidos. Tente de novo em alguns minutos ou chame no WhatsApp.' };
+    if (!r.ok) return null;
+    const d = (await r.json()) as RespostaContato;
+    return { ok: d.ok, mensagem: d.mensagem, whats: d.whats };
+  } catch {
+    return null;
+  }
 }
 
 type Lead = { nome: string; telefone?: string; email?: string; mensagem?: string; codigo_imovel?: string; interesse?: string; origem: string };

@@ -1,0 +1,84 @@
+// Banco do site público da Essense Imóveis (Supabase, projeto "Site-Essense").
+// As tabelas são as de supabase/schema.sql, mapeadas como estão (nada é criado nem apagado pelo Prisma).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Anúncios do site (só dados públicos: sem endereço exato, proprietário nem observações internas).
+model Imovel {
+  codigo              String    @id
+  slug                String
+  titulo              String    @default("")
+  tipo                String    @default("")
+  categoria           String    @default("")
+  finalidade          String    @default("venda")
+  valorVenda          Decimal   @default(0) @map("valor_venda") @db.Decimal(14, 2)
+  valorLocacao        Decimal   @default(0) @map("valor_locacao") @db.Decimal(14, 2)
+  condominio          Decimal   @default(0) @db.Decimal(12, 2)
+  iptu                Decimal   @default(0) @db.Decimal(12, 2)
+  cidade              String    @default("")
+  bairro              String    @default("")
+  uf                  String    @default("SP")
+  empreendimento      String    @default("")
+  areaUtil            Decimal   @default(0) @map("area_util") @db.Decimal(10, 2)
+  areaTotal           Decimal   @default(0) @map("area_total") @db.Decimal(10, 2)
+  quartos             Int       @default(0)
+  suites              Int       @default(0)
+  banheiros           Int       @default(0)
+  vagas               Int       @default(0)
+  descricao           String    @default("")
+  caracteristicas     String[]  @default([])
+  aceitaFinanciamento Boolean   @default(false) @map("aceita_financiamento")
+  aceitaPermuta       Boolean   @default(false) @map("aceita_permuta")
+  fgts                Boolean   @default(false)
+  destaque            Boolean   @default(false)
+  /// [{ "g": foto grande, "m": miniatura, "legenda": "" }]; a primeira é a capa
+  fotos               Json      @default("[]")
+  corretorNome        String?   @map("corretor_nome")
+  corretorCreci       String?   @map("corretor_creci")
+  publicado           Boolean   @default(true)
+  atualizadoEm        DateTime? @map("atualizado_em") @db.Date
+  criadoEm            DateTime? @map("criado_em") @db.Date
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([publicado, atualizadoEm(sort: Desc)], map: "imoveis_publicado_idx")
+  @@map("imoveis")
+}
+
+/// Corretores da página "Nossa equipe".
+model Equipe {
+  id    BigInt  @id @default(autoincrement())
+  nome  String  @unique
+  creci String  @default("")
+  cargo String  @default("Corretor")
+  foto  String  @default("")
+  ordem Int     @default(100)
+  ativo Boolean @default(true)
+
+  @@map("equipe")
+}
+
+/// Contatos enviados pelos formulários do site (dados pessoais: só a equipe lê).
+model Lead {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  assunto      String   @default("contato")
+  nome         String
+  telefone     String?
+  email        String?
+  mensagem     String?
+  codigoImovel String?  @map("codigo_imovel")
+  interesse    String?
+  origem       String?
+  enviadoCrm   Boolean  @default(false) @map("enviado_crm")
+
+  @@index([createdAt(sort: Desc)], map: "leads_data_idx")
+  @@map("leads")
+}
